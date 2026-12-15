@@ -7,34 +7,37 @@ function App() {
   const [trains, setTrains] = useState([])
   const [alerts, setAlerts] = useState([])
   const [anomalies, setAnomalies] = useState([])
+  const [riskReports, setRiskReports] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-const [refreshing, setRefreshing] = useState(false)
-  
-const loadDashboard = useCallback(async () => {
+  const [refreshing, setRefreshing] = useState(false)
+  const loadDashboard = useCallback(async () => {
   try {
     setError('')
 
     
+
 const [
   statsResponse,
   trainsResponse,
   alertsResponse,
-  anomaliesResponse
+  anomaliesResponse,
+  riskResponse
 ] = await Promise.all([
   fetch('http://127.0.0.1:8000/statistics'),
   fetch('http://127.0.0.1:8000/trains'),
   fetch('http://127.0.0.1:8000/alerts'),
-  fetch('http://127.0.0.1:8000/anomalies')
+  fetch('http://127.0.0.1:8000/anomalies'),
+  fetch('http://127.0.0.1:8000/risk-analysis')
 ])
 
 
-    
 if (
   !statsResponse.ok ||
   !trainsResponse.ok ||
   !alertsResponse.ok ||
-  !anomaliesResponse.ok
+  !anomaliesResponse.ok ||
+  !riskResponse.ok
 ) {
   throw new Error('Failed to load railway data')
 }
@@ -43,11 +46,13 @@ if (
     const statsData = await statsResponse.json()
     const trainsData = await trainsResponse.json()
     const alertsData = await alertsResponse.json()
-const anomaliesData = await anomaliesResponse.json()
+    const anomaliesData = await anomaliesResponse.json()
+    const riskData = await riskResponse.json()
     setStatistics(statsData)
     setTrains(trainsData.trains)
     setAlerts(alertsData.alerts)
     setAnomalies(anomaliesData.anomalies)
+    setRiskReports(riskData.risk_reports)
   } catch (err) {
     setError(err.message)
   } finally {
@@ -250,6 +255,42 @@ async function handleRefresh() {
 
         <p>
           Reason: {anomaly.reason}
+        </p>
+      </div>
+    ))
+  )}
+</section>
+
+
+<section className="panel" id="risk-analysis">
+  <h2>Railway Risk Analysis</h2>
+
+  {riskReports.length === 0 ? (
+    <p>No risk reports available.</p>
+  ) : (
+    riskReports.map((report) => (
+      <div
+        className="alert-item"
+        key={report.train_id}
+      >
+       <span className={`risk-badge ${report.risk_level}`}>
+  {report.risk_level.toUpperCase()} RISK
+</span>
+
+        <p>
+          Train: {report.train_id}
+        </p>
+
+        <p>
+          Route: {report.departure_station} → {report.arrival_station}
+        </p>
+
+        <p>
+          Delay: {report.delay_minutes} minutes
+        </p>
+
+        <p>
+          Reason: {report.reason}
         </p>
       </div>
     ))

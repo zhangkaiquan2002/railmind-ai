@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from backend.data import trains
 from backend.anomaly_detection import detect_anomalies
+from backend.risk_analysis import analyze_railway_risks
 app = FastAPI(
     title="RailMind AI",
     description="Intelligent Railway Monitoring System",
@@ -122,4 +123,13 @@ def get_anomalies():
     return {
         "total_anomalies": len(anomalies),
         "anomalies": anomalies
+    }
+
+@app.get("/risk-analysis")
+def get_risk_analysis():
+    risk_reports = analyze_railway_risks(trains)
+
+    return {
+        "total_reports": len(risk_reports),
+        "risk_reports": risk_reports
     }

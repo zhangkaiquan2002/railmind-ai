@@ -11,6 +11,11 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [refreshing, setRefreshing] = useState(false)
+  const [knowledgeQuestion, setKnowledgeQuestion] = useState('')
+  const [knowledgeResults, setKnowledgeResults] = useState([])
+  const [knowledgeLoading, setKnowledgeLoading] = useState(false)
+  const [knowledgeError, setKnowledgeError] = useState('')
+  const [searchedQuestion, setSearchedQuestion] = useState('')
   const loadDashboard = useCallback(async () => {
   try {
     setError('')
@@ -77,6 +82,49 @@ async function handleRefresh() {
   setRefreshing(true)
   await loadDashboard()
   setRefreshing(false)
+}
+
+async function handleKnowledgeSearch(event) {
+  event.preventDefault()
+
+  if (!knowledgeQuestion.trim()) {
+    setKnowledgeError('Please enter a question.')
+    return
+  }
+
+  setKnowledgeLoading(true)
+  setKnowledgeError('')
+  setKnowledgeResults([])
+
+  try {
+    const response = await fetch(
+      'http://127.0.0.1:8000/knowledge/search',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          question: knowledgeQuestion,
+          top_k: 3
+        })
+      }
+    )
+
+    if (!response.ok) {
+      throw new Error('Failed to search railway regulations.')
+    }
+
+    const data = await response.json()
+
+    setKnowledgeResults(data.results)
+    setSearchedQuestion(data.question)
+
+  } catch (error) {
+    setKnowledgeError(error.message)
+  } finally {
+    setKnowledgeLoading(false)
+  }
 }
 
 
@@ -296,7 +344,70 @@ async function handleRefresh() {
     ))
   )}
 </section>
+<section className="panel" id="knowledge-center">
+  <h2>Railway Knowledge Center</h2>
 
+  <p>
+    Search railway regulations using AI semantic search.
+  </p>
+
+  <form onSubmit={handleKnowledgeSearch}>
+    <input
+      type="text"
+      placeholder="Ask a railway regulation question..."
+      value={knowledgeQuestion}
+      onChange={(event) =>
+        setKnowledgeQuestion(event.target.value)
+      }
+    />
+
+    <button type="submit" disabled={knowledgeLoading}>
+      {knowledgeLoading ? 'Searching...' : 'Search Regulations'}
+    </button>
+  </form>
+  {knowledgeError && (
+  <p className="error-message">
+    {knowledgeError}
+  </p>
+)}
+
+{knowledgeLoading && (
+  <p>Searching railway regulations...</p>
+)}
+
+{knowledgeResults.length > 0 && (
+  <div className="knowledge-results">
+    <h3>Search Results</h3>
+
+    <p>
+      Question: {searchedQuestion}
+    </p>
+
+    {knowledgeResults.map((result, index) => (
+      <div
+        className="knowledge-result"
+        key={`${result.source}-${result.page}-${index}`}
+      >
+        <h4>Result {index + 1}</h4>
+
+        <p>
+          <strong>Source:</strong> {result.source}
+        </p>
+
+        <p>
+          <strong>Page:</strong> {result.page}
+        </p>
+
+        <p>
+          <strong>Distance:</strong> {result.distance.toFixed(4)}
+        </p>
+
+        <p>{result.text}</p>
+      </div>
+    ))}
+  </div>
+)}
+</section>
         <footer>
           RailMind AI · Demonstration data · Not live railway data
         </footer>

@@ -1,13 +1,18 @@
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from backend.data import trains
 from backend.anomaly_detection import detect_anomalies
 from backend.risk_analysis import analyze_railway_risks
+import requests
 app = FastAPI(
     title="RailMind AI",
     description="Intelligent Railway Monitoring System",
     version="1.0.0"
 )
+class KnowledgeSearchRequest(BaseModel):
+    question: str
+    top_k: int = 3
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -133,3 +138,36 @@ def get_risk_analysis():
         "total_reports": len(risk_reports),
         "risk_reports": risk_reports
     }
+@app.get("/knowledge/status")
+def get_knowledge_status():
+    return {
+        "status": "RAG database ready",
+        "database": "ChromaDB",
+        "collection": "railway_regulations",
+        "total_documents": 781
+    }
+
+
+@app.post("/knowledge/search")
+def search_knowledge(request: KnowledgeSearchRequest):
+    question = request.question
+    top_k = request.top_k
+    try:
+        response = requests.post(
+            "http://127.0.0.1:8001/search",
+            json={
+                "question": question,
+                "top_k": top_k
+            },
+            timeout=30
+        )
+
+        response.raise_for_status()
+
+        return response.json()
+
+    except requests.exceptions.RequestException as error:
+        raise HTTPException(
+            status_code=503,
+            detail="RAG service is unavailable. Please check whether port 8001 is running."
+        )

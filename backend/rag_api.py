@@ -3,7 +3,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from backend.rag_search import search_railway_regulations
-
+from backend.ai_assistant import ask_railway_assistant
 
 app = FastAPI(
     title="RailMind AI RAG Service",
@@ -15,7 +15,8 @@ app = FastAPI(
 class SearchRequest(BaseModel):
     question: str
     top_k: int = 3
-
+class AskRequest(BaseModel):
+    question: str
 
 @app.get("/health")
 def health_check():
@@ -57,3 +58,27 @@ def search(request: SearchRequest):
             status_code=500,
             detail=str(error)
         )
+
+    
+@app.post("/ask")
+def ask(request: AskRequest):
+
+    if not request.question.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Question cannot be empty"
+        )
+
+    try:
+        response = ask_railway_assistant(
+            request.question
+        )
+
+        return response
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="AI assistant encountered an internal error."
+        )
+

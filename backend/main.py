@@ -13,6 +13,9 @@ app = FastAPI(
 class KnowledgeSearchRequest(BaseModel):
     question: str
     top_k: int = 3
+
+class KnowledgeAskRequest(BaseModel):
+    question: str
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -170,4 +173,41 @@ def search_knowledge(request: KnowledgeSearchRequest):
         raise HTTPException(
             status_code=503,
             detail="RAG service is unavailable. Please check whether port 8001 is running."
+        )
+
+@app.post("/knowledge/ask")
+def ask_knowledge(request: KnowledgeAskRequest):
+
+    if not request.question.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Question cannot be empty"
+        )
+
+    try:
+        response = requests.post(
+            "http://127.0.0.1:8001/ask",
+            json={
+                "question": request.question
+            },
+            timeout=90
+        )
+
+        response.raise_for_status()
+
+        return response.json()
+
+    except requests.exceptions.HTTPError as error:
+        raise HTTPException(
+            status_code=error.response.status_code,
+            detail=error.response.json().get(
+                "detail",
+                "AI assistant request failed."
+            )
+        )
+
+    except requests.exceptions.RequestException:
+        raise HTTPException(
+            status_code=503,
+            detail="AI assistant service is unavailable. Please check whether port 8001 is running."
         )

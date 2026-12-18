@@ -16,6 +16,11 @@ function App() {
   const [knowledgeLoading, setKnowledgeLoading] = useState(false)
   const [knowledgeError, setKnowledgeError] = useState('')
   const [searchedQuestion, setSearchedQuestion] = useState('')
+  const [assistantQuestion, setAssistantQuestion] = useState('')
+  const [assistantAnswer, setAssistantAnswer] = useState('')
+  const [assistantSources, setAssistantSources] = useState([])
+  const [assistantLoading, setAssistantLoading] = useState(false)
+  const [assistantError, setAssistantError] = useState('')
   const loadDashboard = useCallback(async () => {
   try {
     setError('')
@@ -77,6 +82,48 @@ useEffect(() => {
   // Clean up timer when component is removed
   return () => clearInterval(intervalId)
 }, [loadDashboard])
+
+const handleAssistantAsk = async () => {
+  if (!assistantQuestion.trim()) {
+    setAssistantError('Please enter a question.')
+    return
+  }
+
+  setAssistantLoading(true)
+  setAssistantError('')
+  setAssistantAnswer('')
+  setAssistantSources([])
+
+  try {
+    const response = await fetch(
+      'http://127.0.0.1:8000/knowledge/ask',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          question: assistantQuestion
+        })
+      }
+    )
+
+    if (!response.ok) {
+      throw new Error(`Request failed: ${response.status}`)
+    }
+
+    const data = await response.json()
+
+    setAssistantAnswer(data.answer || '')
+    setAssistantSources(data.sources || [])
+  } catch (error) {
+    setAssistantError(
+      'Unable to contact the AI assistant. Please check the backend services.'
+    )
+  } finally {
+    setAssistantLoading(false)
+  }
+}
 
 async function handleRefresh() {
   setRefreshing(true)
@@ -407,6 +454,46 @@ async function handleKnowledgeSearch(event) {
     ))}
   </div>
 )}
+</section>
+<section>
+  <h2>Railway AI Assistant</h2>
+
+  <textarea
+    rows={3}
+    placeholder="Ask a question about railway regulations..."
+    value={assistantQuestion}
+    onChange={(event) => setAssistantQuestion(event.target.value)}
+  />
+
+  <button
+    type="button"
+    onClick={handleAssistantAsk}
+    disabled={assistantLoading}
+  >
+    {assistantLoading ? 'Searching...' : 'Ask AI'}
+  </button>
+
+  {assistantError && <p>{assistantError}</p>}
+
+  {assistantAnswer && (
+    <div>
+      <h3>Answer</h3>
+      <p style={{ whiteSpace: 'pre-wrap' }}>{assistantAnswer}</p>
+    </div>
+  )}
+
+  {assistantSources.length > 0 && (
+    <div>
+      <h3>Sources</h3>
+      <ul>
+        {assistantSources.map((source, index) => (
+          <li key={index}>
+            {source.source} · Page {source.page}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )}
 </section>
         <footer>
           RailMind AI · Demonstration data · Not live railway data

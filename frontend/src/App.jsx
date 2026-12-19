@@ -4,6 +4,9 @@ import './App.css'
 
 function App() {
   const [statistics, setStatistics] = useState(null)
+  const [systemMetrics, setSystemMetrics] = useState(null)
+  const [monitoringLoading, setMonitoringLoading] = useState(false)
+  const [monitoringError, setMonitoringError] = useState('')
   const [trains, setTrains] = useState([])
   const [alerts, setAlerts] = useState([])
   const [renfeAlerts, setRenfeAlerts] = useState([])
@@ -198,7 +201,29 @@ const loadDataQuality = useCallback(async () => {
     setQualityLoading(false)
   }
 }, [])
+const loadSystemMetrics = useCallback(async () => {
+  setMonitoringLoading(true)
+  setMonitoringError('')
 
+  try {
+    const response = await fetch(
+      'http://127.0.0.1:8000/monitoring'
+    )
+
+    if (!response.ok) {
+      throw new Error('Failed to load system metrics.')
+    }
+
+    const data = await response.json()
+
+    setSystemMetrics(data)
+
+  } catch (error) {
+    setMonitoringError(error.message)
+  } finally {
+    setMonitoringLoading(false)
+  }
+}, [])
 useEffect(() => {
   loadRenfeAlerts()
   loadDataQuality()
@@ -224,7 +249,15 @@ const handleAssistantAsk = async () => {
     setAssistantError('Please enter a question.')
     return
   }
+useEffect(() => {
+  loadSystemMetrics()
 
+  const intervalId = setInterval(() => {
+    loadSystemMetrics()
+  }, 30000)
+
+  return () => clearInterval(intervalId)
+}, [loadSystemMetrics])
   setAssistantLoading(true)
   setAssistantError('')
   setAssistantAnswer('')
@@ -568,7 +601,43 @@ async function handleKnowledgeSearch(event) {
     </>
   )}
 </section>
+<section className="panel" id="system-monitoring">
+  <h2>System Monitoring</h2>
 
+  {monitoringLoading && <p>Loading system metrics...</p>}
+
+  {monitoringError && (
+    <p className="error">{monitoringError}</p>
+  )}
+
+  {systemMetrics && (
+    <div className="stats-grid">
+
+      <div className="stat-card">
+        <h3>API Requests</h3>
+        <p>{systemMetrics.request_count}</p>
+      </div>
+
+      <div className="stat-card">
+        <h3>API Errors</h3>
+        <p>{systemMetrics.error_count}</p>
+      </div>
+
+      <div className="stat-card">
+        <h3>Error Rate</h3>
+        <p>{systemMetrics.error_rate_percent}%</p>
+      </div>
+
+      <div className="stat-card">
+        <h3>Average Response Time</h3>
+        <p>{systemMetrics.average_response_time_ms} ms</p>
+      </div>
+
+    </div>
+  )}
+
+  <p>Auto refresh: Every 30 seconds</p>
+</section>
 <section className="panel" id="renfe-alerts">
   <h2>Renfe Official Alerts</h2>
 

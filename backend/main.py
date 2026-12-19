@@ -5,6 +5,11 @@ from backend.data import trains
 from backend.anomaly_detection import detect_anomalies
 from backend.risk_analysis import analyze_railway_risks
 import requests
+import os
+RAG_API_URL = os.getenv(
+    "RAG_API_URL",
+    "http://127.0.0.1:8001"
+)
 app = FastAPI(
     title="RailMind AI",
     description="Intelligent Railway Monitoring System",
@@ -157,7 +162,7 @@ def search_knowledge(request: KnowledgeSearchRequest):
     top_k = request.top_k
     try:
         response = requests.post(
-            "http://127.0.0.1:8001/search",
+          f"{RAG_API_URL}/search",
             json={
                 "question": question,
                 "top_k": top_k
@@ -186,7 +191,7 @@ def ask_knowledge(request: KnowledgeAskRequest):
 
     try:
         response = requests.post(
-            "http://127.0.0.1:8001/ask",
+            f"{RAG_API_URL}/ask",
             json={
                 "question": request.question
             },

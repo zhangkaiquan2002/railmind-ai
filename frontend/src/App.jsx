@@ -7,6 +7,10 @@ function App() {
   const [trains, setTrains] = useState([])
   const [alerts, setAlerts] = useState([])
   const [renfeAlerts, setRenfeAlerts] = useState([])
+  const [renfeAnalytics, setRenfeAnalytics] = useState(null)
+  const [analyticsFetchedAt, setAnalyticsFetchedAt] = useState('')
+  const [analyticsLoading, setAnalyticsLoading] = useState(false)
+  const [analyticsError, setAnalyticsError] = useState('')
   const [renfeAlertsFetchedAt, setRenfeAlertsFetchedAt] = useState('')
   const [renfeAlertsFeedTimestamp, setRenfeAlertsFeedTimestamp] = useState('')
   const [renfeLoading, setRenfeLoading] = useState(false)
@@ -31,6 +35,9 @@ function App() {
   const [assistantSources, setAssistantSources] = useState([])
   const [assistantLoading, setAssistantLoading] = useState(false)
   const [assistantError, setAssistantError] = useState('')
+  const [qualityReport, setQualityReport] = useState(null)
+  const [qualityLoading, setQualityLoading] = useState(false)
+  const [qualityError, setQualityError] = useState('')
   const loadDashboard = useCallback(async () => {
   try {
     setError('')
@@ -119,7 +126,31 @@ setRenfeAlertsFeedTimestamp(data.feed_timestamp || '')
     setRenfeLoading(false)
   }
 }, [])
+const loadRenfeAnalytics = useCallback(async () => {
+  setAnalyticsLoading(true)
+  setAnalyticsError('')
 
+  try {
+    const response = await fetch(
+      'http://localhost:8000/renfe/analytics'
+    )
+
+    if (!response.ok) {
+      throw new Error('Failed to load Renfe analytics.')
+    }
+
+    const data = await response.json()
+
+    setRenfeAnalytics(data)
+setAnalyticsFetchedAt(
+  data.fetched_at || new Date().toISOString()
+)
+  } catch (error) {
+    setAnalyticsError(error.message)
+  } finally {
+    setAnalyticsLoading(false)
+  }
+}, [])
 const loadRenfeCancellations = useCallback(async () => {
   setCancellationsLoading(true)
   setCancellationsError('')
@@ -144,15 +175,41 @@ const loadRenfeCancellations = useCallback(async () => {
   }
 }, [])
 
+const loadDataQuality = useCallback(async () => {
+  setQualityLoading(true)
+  setQualityError('')
+
+  try {
+    const response = await fetch(
+      'http://localhost:8000/renfe/data-quality'
+    )
+
+    if (!response.ok) {
+      throw new Error('Failed to load data quality report.')
+    }
+
+    const data = await response.json()
+
+    setQualityReport(data)
+
+  } catch (error) {
+    setQualityError(error.message)
+  } finally {
+    setQualityLoading(false)
+  }
+}, [])
+
 useEffect(() => {
   loadRenfeAlerts()
+  loadDataQuality()
 
   const intervalId = setInterval(() => {
-    loadRenfeAlerts()
-  }, 30000)
+  loadRenfeAlerts()
+  loadDataQuality()
+}, 30000)
 
   return () => clearInterval(intervalId)
-}, [loadRenfeAlerts])
+}, [loadRenfeAlerts, loadDataQuality])
 useEffect(() => {
   loadRenfeCancellations()
 
@@ -403,6 +460,114 @@ async function handleKnowledgeSearch(event) {
             ))
           )}
         </section>
+
+<section className="panel" id="renfe-analytics">
+  <h2>Renfe Alert Analytics</h2>
+<p>
+  Last fetched: {analyticsFetchedAt
+    ? new Date(analyticsFetchedAt).toLocaleString()
+    : 'Unavailable'}
+</p>
+  <p>Source: Renfe GTFS-Realtime</p>
+
+  {analyticsLoading ? (
+    <p>Loading analytics...</p>
+  ) : analyticsError ? (
+    <p>{analyticsError}</p>
+  ) : !renfeAnalytics ? (
+    <p>Analytics data unavailable.</p>
+  ) : (
+    <>
+      <h3>
+        Total Alerts: {renfeAnalytics.total_alerts}
+      </h3>
+
+      <h3>Category Statistics</h3>
+
+      
+{Object.entries(
+  renfeAnalytics.category_statistics
+).map(([category, count]) => {
+  const percentage = renfeAnalytics.total_alerts > 0
+    ? (count / renfeAnalytics.total_alerts) * 100
+    : 0
+
+  return (
+    <div key={category} className="analytics-item">
+      <div className="analytics-label">
+        <span>{category}</span>
+        <strong>{count} ({percentage.toFixed(1)}%)</strong>
+      </div>
+
+      <div className="analytics-bar">
+        <div
+          className="analytics-bar-fill"
+          style={{ width: `${percentage}%` }}
+        />
+      </div>
+    </div>
+  )
+})}
+
+
+      <h3>Impact Statistics</h3>
+
+      {Object.entries(
+        renfeAnalytics.impact_statistics
+      ).map(([impact, count]) => (
+        <p key={impact}>
+          {impact}: {count}
+        </p>
+      ))}
+    </>
+  )}
+</section>
+
+<section className="panel" id="renfe-data-quality">
+  <h2>Renfe Data Quality</h2>
+
+  <p>Source: Renfe GTFS-Realtime</p>
+
+  {qualityLoading ? (
+    <p>Loading data quality report...</p>
+  ) : qualityError ? (
+    <p>{qualityError}</p>
+  ) : !qualityReport ? (
+    <p>Data quality report unavailable.</p>
+  ) : (
+    <>
+      <h3>Data Completeness</h3>
+
+      <p>
+        Total Alerts: {qualityReport.completeness.total_alerts}
+      </p>
+
+      <p>
+        Missing IDs: {qualityReport.completeness.missing_id}
+      </p>
+
+      <p>
+        Missing Descriptions: {qualityReport.completeness.missing_description}
+      </p>
+
+      <p>
+        Complete Alerts: {qualityReport.completeness.complete_alerts}
+      </p>
+
+      <h3>Data Freshness</h3>
+
+      <p>
+        Status: {qualityReport.freshness.status}
+      </p>
+
+      <p>
+        Age: {qualityReport.freshness.age_seconds === null
+          ? 'Unknown'
+          : `${qualityReport.freshness.age_seconds} seconds`}
+      </p>
+    </>
+  )}
+</section>
 
 <section className="panel" id="renfe-alerts">
   <h2>Renfe Official Alerts</h2>

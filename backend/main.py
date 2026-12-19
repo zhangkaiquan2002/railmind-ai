@@ -9,6 +9,8 @@ from backend.renfe_data import (
     fetch_renfe_trip_updates
 )
 from backend.alert_analysis import analyze_alert
+from backend.alert_analytics import generate_alert_analytics
+from backend.data_quality import generate_data_quality_report
 import requests
 import os
 RAG_API_URL = os.getenv(
@@ -69,6 +71,57 @@ def get_renfe_alerts():
         raise HTTPException(
             status_code=502,
             detail=f"Renfe data service error: {error}"
+        )
+
+    except (ValueError, KeyError) as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Invalid Renfe data: {error}"
+        )
+
+@app.get("/renfe/analytics")
+def get_renfe_analytics():
+    try:
+        data = fetch_renfe_alerts()
+
+        analyzed_alerts = [
+            {
+                **alert,
+                **analyze_alert(alert.get("description", ""))
+            }
+            for alert in data["alerts"]
+        ]
+
+        return generate_alert_analytics(analyzed_alerts)
+
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Renfe data service error: {error}"
+        )
+
+@app.get("/renfe/data-quality")
+def get_renfe_data_quality():
+    try:
+        data = fetch_renfe_alerts()
+
+        report = generate_data_quality_report(
+            data["alerts"],
+            data["fetched_at"]
+        )
+
+        return report
+
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Renfe data service error: {error}"
+        )
+
+    except (ValueError, KeyError) as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Invalid Renfe data: {error}"
         )
 
     except (ValueError, KeyError) as error:

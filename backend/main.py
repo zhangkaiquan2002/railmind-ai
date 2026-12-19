@@ -11,6 +11,7 @@ from backend.renfe_data import (
 from backend.alert_analysis import analyze_alert
 from backend.alert_analytics import generate_alert_analytics
 from backend.data_quality import generate_data_quality_report
+from backend.agent import run_agent
 import requests
 import os
 RAG_API_URL = os.getenv(
@@ -28,6 +29,8 @@ class KnowledgeSearchRequest(BaseModel):
 
 class KnowledgeAskRequest(BaseModel):
     question: str
+class AgentAskRequest(BaseModel):
+    question: str    
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -315,4 +318,35 @@ def ask_knowledge(request: KnowledgeAskRequest):
         raise HTTPException(
             status_code=503,
             detail="AI assistant service is unavailable. Please check whether port 8001 is running."
+        )
+@app.post("/agent/ask")
+def ask_agent(request: AgentAskRequest):
+
+    if not request.question.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Question cannot be empty"
+        )
+
+    try:
+        result = run_agent(request.question)
+
+        return {
+            "question": request.question,
+            "intent": result["intent"],
+            "total": result["total"],
+            "results": result.get("results", []),
+            "message": result.get("message")
+        }
+
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Agent service error: {error}"
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Agent execution error: {error}"
         )

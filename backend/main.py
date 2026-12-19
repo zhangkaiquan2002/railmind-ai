@@ -8,6 +8,7 @@ from backend.renfe_data import (
     fetch_renfe_alerts,
     fetch_renfe_trip_updates
 )
+from backend.alert_analysis import analyze_alert
 import requests
 import os
 RAG_API_URL = os.getenv(
@@ -48,10 +49,21 @@ def health_check():
         "project": "RailMind AI",
         "version": "1.0.0"
     }
+
 @app.get("/renfe/alerts")
 def get_renfe_alerts():
     try:
-        return fetch_renfe_alerts()
+        data = fetch_renfe_alerts()
+
+        data["alerts"] = [
+            {
+                **alert,
+                **analyze_alert(alert.get("description", ""))
+            }
+            for alert in data["alerts"]
+        ]
+
+        return data
 
     except requests.RequestException as error:
         raise HTTPException(
@@ -64,6 +76,7 @@ def get_renfe_alerts():
             status_code=502,
             detail=f"Invalid Renfe data: {error}"
         )
+
 @app.get("/renfe/trip-updates")
 def get_renfe_trip_updates():
     try:

@@ -438,7 +438,8 @@ async function handleKnowledgeSearch(event) {
         >
           <strong>{alert.alert_id}</strong>
           <p>{alert.description}</p>
-
+<p>Category: {alert.category}</p>
+<p>Impact Level: {alert.impact}</p>
           <p>
             Routes: {alert.routes.length > 0
               ? alert.routes.join(', ')

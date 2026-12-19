@@ -14,6 +14,12 @@ from backend.data_quality import generate_data_quality_report
 from backend.agent import run_agent
 import requests
 import os
+import time
+
+from backend.monitoring import (
+    record_request,
+    get_system_metrics
+)
 RAG_API_URL = os.getenv(
     "RAG_API_URL",
     "http://127.0.0.1:8001"
@@ -23,6 +29,33 @@ app = FastAPI(
     description="Intelligent Railway Monitoring System",
     version="1.0.0"
 )
+
+@app.middleware("http")
+async def monitor_requests(request, call_next):
+    start_time = time.perf_counter()
+
+    is_error = False
+
+    try:
+        response = await call_next(request)
+
+        if response.status_code >= 400:
+            is_error = True
+
+        return response
+
+    except Exception:
+        is_error = True
+        raise
+
+    finally:
+        response_time = time.perf_counter() - start_time
+
+        record_request(
+            response_time,
+            is_error=is_error
+        )
+
 class KnowledgeSearchRequest(BaseModel):
     question: str
     top_k: int = 3
@@ -54,6 +87,10 @@ def health_check():
         "project": "RailMind AI",
         "version": "1.0.0"
     }
+
+@app.get("/monitoring")
+def get_monitoring_metrics():
+    return get_system_metrics()
 
 @app.get("/renfe/alerts")
 def get_renfe_alerts():

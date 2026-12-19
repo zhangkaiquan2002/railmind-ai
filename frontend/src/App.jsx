@@ -6,6 +6,16 @@ function App() {
   const [statistics, setStatistics] = useState(null)
   const [trains, setTrains] = useState([])
   const [alerts, setAlerts] = useState([])
+  const [renfeAlerts, setRenfeAlerts] = useState([])
+  const [renfeAlertsFetchedAt, setRenfeAlertsFetchedAt] = useState('')
+  const [renfeAlertsFeedTimestamp, setRenfeAlertsFeedTimestamp] = useState('')
+  const [renfeLoading, setRenfeLoading] = useState(false)
+  const [renfeError, setRenfeError] = useState('')
+  const [renfeCancellations, setRenfeCancellations] = useState([])
+  const [cancellationsFetchedAt, setCancellationsFetchedAt] = useState('')
+  const [cancellationsFeedTimestamp, setCancellationsFeedTimestamp] = useState('')
+  const [cancellationsLoading, setCancellationsLoading] = useState(false)
+  const [cancellationsError, setCancellationsError] = useState('')
   const [anomalies, setAnomalies] = useState([])
   const [riskReports, setRiskReports] = useState([])
   const [loading, setLoading] = useState(true)
@@ -83,6 +93,75 @@ useEffect(() => {
   return () => clearInterval(intervalId)
 }, [loadDashboard])
 
+const loadRenfeAlerts = useCallback(async () => {
+  setRenfeLoading(true)
+  setRenfeError('')
+
+  try {
+    const response = await fetch(
+      'http://localhost:8000/renfe/alerts'
+    )
+
+    if (!response.ok) {
+      throw new Error('Failed to load Renfe alerts')
+    }
+
+    const data = await response.json()
+    setCancellationsFetchedAt(data.fetched_at || '')
+setCancellationsFeedTimestamp(data.feed_timestamp || '')
+setRenfeAlertsFetchedAt(data.fetched_at || '')
+setRenfeAlertsFeedTimestamp(data.feed_timestamp || '')
+    setRenfeAlerts(data.alerts || [])
+
+  } catch (err) {
+    setRenfeError(err.message)
+  } finally {
+    setRenfeLoading(false)
+  }
+}, [])
+
+const loadRenfeCancellations = useCallback(async () => {
+  setCancellationsLoading(true)
+  setCancellationsError('')
+
+  try {
+    const response = await fetch(
+      'http://localhost:8000/renfe/trip-updates'
+    )
+
+    if (!response.ok) {
+      throw new Error('Failed to load Renfe trip updates')
+    }
+
+    const data = await response.json()
+
+    setRenfeCancellations(data.cancellations || [])
+
+  } catch (err) {
+    setCancellationsError(err.message)
+  } finally {
+    setCancellationsLoading(false)
+  }
+}, [])
+
+useEffect(() => {
+  loadRenfeAlerts()
+
+  const intervalId = setInterval(() => {
+    loadRenfeAlerts()
+  }, 30000)
+
+  return () => clearInterval(intervalId)
+}, [loadRenfeAlerts])
+useEffect(() => {
+  loadRenfeCancellations()
+
+  const intervalId = setInterval(() => {
+    loadRenfeCancellations()
+  }, 30000)
+
+  return () => clearInterval(intervalId)
+}, [loadRenfeCancellations])
 const handleAssistantAsk = async () => {
   if (!assistantQuestion.trim()) {
     setAssistantError('Please enter a question.')
@@ -324,6 +403,91 @@ async function handleKnowledgeSearch(event) {
             ))
           )}
         </section>
+
+<section className="panel" id="renfe-alerts">
+  <h2>Renfe Official Alerts</h2>
+
+  <p>
+    Source: Renfe GTFS-Realtime
+  </p>
+<p>
+  Last fetched: {renfeAlertsFetchedAt
+    ? new Date(renfeAlertsFetchedAt).toLocaleString()
+    : 'Unavailable'}
+</p>
+
+<p>
+  Feed timestamp: {renfeAlertsFeedTimestamp
+    ? new Date(renfeAlertsFeedTimestamp).toLocaleString()
+    : 'Unavailable'}
+</p>
+  {renfeLoading ? (
+    <p>Loading Renfe alerts...</p>
+  ) : renfeError ? (
+    <p>{renfeError}</p>
+  ) : renfeAlerts.length === 0 ? (
+    <p>No Renfe alerts available.</p>
+  ) : (
+    <>
+      <p>Total alerts: {renfeAlerts.length}</p>
+
+      {renfeAlerts.map((alert) => (
+        <div
+          className="alert-item"
+          key={alert.alert_id}
+        >
+          <strong>{alert.alert_id}</strong>
+          <p>{alert.description}</p>
+
+          <p>
+            Routes: {alert.routes.length > 0
+              ? alert.routes.join(', ')
+              : 'Not specified'}
+          </p>
+        </div>
+      ))}
+    </>
+  )}
+</section>
+
+<section className="panel" id="renfe-cancellations">
+  <h2>Renfe Trip Cancellations</h2>
+
+  <p>Source: Renfe GTFS-Realtime</p>
+<p>
+  Last fetched: {cancellationsFetchedAt
+    ? new Date(cancellationsFetchedAt).toLocaleString()
+    : 'Unavailable'}
+</p>
+
+<p>
+  Feed timestamp: {cancellationsFeedTimestamp
+    ? new Date(cancellationsFeedTimestamp).toLocaleString()
+    : 'Unavailable'}
+</p>
+  {cancellationsLoading ? (
+    <p>Loading cancelled trips...</p>
+  ) : cancellationsError ? (
+    <p>{cancellationsError}</p>
+  ) : renfeCancellations.length === 0 ? (
+    <p>No cancelled trips available.</p>
+  ) : (
+    <>
+      <p>Total cancellations: {renfeCancellations.length}</p>
+
+      {renfeCancellations.map((item, index) => (
+        <div
+          className="alert-item"
+          key={`${item.update_id}-${index}`}
+        >
+          <strong>{item.status}</strong>
+          <p>Trip ID: {item.trip_id}</p>
+          <p>Update ID: {item.update_id}</p>
+        </div>
+      ))}
+    </>
+  )}
+</section>
 
 <section className="panel" id="anomaly-detection">
   <h2>Anomaly Detection</h2>

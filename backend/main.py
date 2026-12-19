@@ -4,6 +4,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.data import trains
 from backend.anomaly_detection import detect_anomalies
 from backend.risk_analysis import analyze_railway_risks
+from backend.renfe_data import (
+    fetch_renfe_alerts,
+    fetch_renfe_trip_updates
+)
 import requests
 import os
 RAG_API_URL = os.getenv(
@@ -44,8 +48,38 @@ def health_check():
         "project": "RailMind AI",
         "version": "1.0.0"
     }
+@app.get("/renfe/alerts")
+def get_renfe_alerts():
+    try:
+        return fetch_renfe_alerts()
 
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Renfe data service error: {error}"
+        )
 
+    except (ValueError, KeyError) as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Invalid Renfe data: {error}"
+        )
+@app.get("/renfe/trip-updates")
+def get_renfe_trip_updates():
+    try:
+        return fetch_renfe_trip_updates()
+
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Renfe data service error: {error}"
+        )
+
+    except (ValueError, KeyError) as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Invalid Renfe data: {error}"
+        )
 @app.get("/trains")
 def get_trains():
     return {
